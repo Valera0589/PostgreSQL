@@ -1,0 +1,87 @@
+
+select *
+from skyeng_db.classes
+where class_status = 'success'
+    and date_trunc ('year' , class_start_datetime) = '2016-01-01'
+    and class_end_datetime - class_start_datetime between interval '20 min' and interval '3 hour'
+
+select user_id
+from skyeng_db.payments
+where status_name = 'success'
+group by user_id
+having count(*) > 3 and avg(classes) >25
+
+Задание 1
+
+/*Мы хотим определить, влияет ли количество приобретаемых уроков в одной покупке на среднюю длительность занятия, так как предполагаем, что, возможно, оптом (много уроков за один платеж) покупаются чаще короткие занятия,
+чем длительные.
+Выделите клиентов, которые провели больше трех платежей и у которых среднее количество покупаемых уроков (колонка classes в таблице payments) строго больше 25. 
+Учитывайте только успешные платежи (со статусом success). Напишите запрос, выводящий среднюю длительность урока для клиентов, которые принадлежат этому сегменту, и клиентов, которые не принадлежат ему. 
+Для вычисления среднего времени урока возьмите только уроки, проведенные в 2016 году и со статусом success, а также введите ограничения на слишком длинные и слишком короткие уроки (меньше 20 минут и больше трех часов).*/
+
+select  count (*)
+        , avg(class_end_datetime - class_start_datetime)
+        , case when user_id in (select user_id
+                                from skyeng_db.payments
+                                where status_name = 'success'
+                                group by user_id
+                                having count(*) > 3 and avg(classes) >25
+                            ) then 1 else 0 end as segment 
+from skyeng_db.classes
+where class_status = 'success'
+    and date_trunc ('year' , class_start_datetime) = '2016-01-01'
+    and class_end_datetime - class_start_datetime between interval '20 min' and interval '3 hour'
+group by segment
+
+Задание 2
+
+select    case when s.user_id is not null then 1 else 0 end as segment
+        , avg(class_end_datetime - class_start_datetime) as avg_len
+        , count(*)
+from skyeng_db.classes c
+left join  (select user_id
+            from skyeng_db.payments
+            where status_name = 'success'
+            group by user_id
+            having count(*) > 3 and avg(classes) >25
+            ) s on s.user_id = c.user_id
+where class_status = 'success'
+    and date_trunc ('year' , class_start_datetime) = '2016-01-01'
+    and class_end_datetime - class_start_datetime between interval '20 min' and interval '3 hour'
+group by segment
+
+Задание 3
+
+/*Гипотеза: в течение 2017 года суммарный объем поступающих денежных средств снижался в связи со снижением как суммарного количества проводимых уроков, 
+так и общего количества учащихся студентов.
+Напишите запрос, который выведет таблицу следующего вида:
+ месяц,
+ общий объем выплат в этом месяце (руб.),
+ количество уроков в этом месяце,
+ количество студентов, у которых были уроки в этом месяце.
+На основании полученной таблицы провалидируйте выдвинутую гипотезу. Учитывайте только успешные платежи и уроки (со статусом success)*/
+
+select 
+        t1.month
+    ,   t1.sum_pay
+    ,   t2.cnt_class
+    ,   t2.cnt_user
+from (select
+            date_trunc ('month' , transaction_datetime ) as month
+    ,       sum(payment_amount) as sum_pay
+     from skyeng_db.payments
+        where 
+            status_name = 'success'
+            and date_part ('year' , transaction_datetime ) = 2017
+    group by month
+    ) t1
+full join ( select
+                    date_trunc('month', class_start_datetime) as month
+                ,   count (id_class) as cnt_class
+                ,   count (distinct user_id) as cnt_user
+                from skyeng_db.classes
+                where
+                    class_status = 'success'
+                    and date_part ('year' , class_start_datetime ) = 2017
+            group by month
+            ) t2 on t1.month = t2.month

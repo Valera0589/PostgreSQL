@@ -1,0 +1,39 @@
+Задание 1
+
+/* У нас есть списки режиссеров, которые выпускали фильмы в 2018–2020 годах. Список режиссеров, выпускавших фильмы в 2018 году, хранится в таблице imdb.directors_2018, в 2019-м — imdb.directors_2019, в 2020-м — imdb.directors_2020.
+Рассчитайте долю тех, кто режиссировал в 2018 году и продолжил режиссировать в 2019 году. То есть если в 2018 году фильмы выпускали 10 человек и из их числа в 2019 году продолжило работать 3, то доля перетекания из 2018-го в 2019-й будет равна 30%.
+Повторите такие же вычисления для 2019/2020.*/
+
+select '2018/2019' as year ,
+    count(d19.directors)::float/count(d18.directors) as director
+from imdb.directors_2018 d18
+left join imdb.directors_2019 d19 on d19.directors = d18.directors
+union
+select '2019/2020' as year ,
+    count(d20.directors)::float/count(d19.directors) as director
+from imdb.directors_2019 d19
+left join imdb.directors_2020 d20 on d20.directors = d19.directors
+
+Задание 2
+
+/*Ваша задача — рассчитать банковские резервы по позднему и раннему взысканию, используя таблицы late_collection_clients и early_collection_clients.
+-Постройте таблицу с тремя колонками: уникальный идентификатор клиента, размер кредита и резерв по кредиту.
+-Сформируйте резерв по следующей логике: все кредиты из позднего взыскания (из витрины late_collection_clients) умножаются на 0.9, 
+а все кредиты из раннего взыскания (из витрины early_collection_clients) умножаются на 0.6.
+-В результирующей таблице должны быть только кредиты из Москвы. Также исключите строки, в которых нет информации о размере выданного кредита.*/
+
+select    c.id_client
+        , c.amt_loan 
+        , c.amt_loan * 0.9 as Rezerv
+from skybank.late_collection_clients c
+inner join skybank.region_dict r on c.id_city = r.id_city
+where r.name_city = 'Москва'
+    and c.amt_loan is not null
+union all
+select    c.id_client
+        , c.amt_credit 
+        , c.amt_credit * 0.6 as Rezerv
+from skybank.early_collection_clients c
+inner join skybank.region_dict r on c.id_city = r.id_city
+where r.name_city = 'Москва'
+    and c.amt_credit is not null
