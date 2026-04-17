@@ -1,0 +1,83 @@
+задание 1 код sql
+
+В марте 2023 года маркетинг провёл акцию: чем чаще игрок заходил в игру, тем больше получал бесплатных кристаллов. Акция шла первые 3 недели марта.
+Вопрос: Видим ли мы позитивный эффект этой акции в метриках?
+
+Экспортируйте результаты в Excel / Google Sheets
+Объедините три метрики в одну таблицу
+Рассчитайте Sticky Factors (SFW и SFM)
+Постройте графики:
+Один график для DAU, WAU, MAU вместе.
+Отдельный график для Sticky Factor (Weekly и Monthly).
+
+
+----------------"MAU"
+
+select    date_trunc('month',start_session) MAU
+		, count(distinct id_user) as cnt_1
+from skygame.game_sessions
+    where start_session between '03.01.2023' and '03.21.2023'
+group by MAU
+order by MAU
+
+----------------"WAU"
+
+select    date_trunc('week',start_session) WAU
+		, count(distinct id_user) as cnt_1
+from skygame.game_sessions
+    where start_session between '03.01.2023' and '03.21.2023'
+group by WAU
+order by WAU
+
+----------------"DAU"
+
+select    date_trunc('day',start_session) DAU
+		, count(distinct id_user) as cnt_1
+from skygame.game_sessions
+    where start_session between '03.01.2023' and '03.21.2023'
+group by DAU
+order by DAU
+
+
+Задание 2
+
+
+/* выгрузить топ-25 игроков, которые провели больше всего времени в игре.
+Учитывайте только те игровые сессии, в которых есть время завершения сессии.
+В своей выгрузке учитывайте только тех, кто был зарегистрирован в 2022 году. */
+
+select   
+        a.id_user as gamer
+    ,   sum(end_session - start_session) as time_games
+from skygame.game_sessions a
+    join skygame.users b
+        on a.id_user = b.id_user
+   where end_session is not null
+   and date_part('year', b.reg_date)=2022
+group by a.id_user
+order by sum(end_session - start_session) desc
+limit 25 
+
+
+Задача 3
+
+/* Вы замечаете, что у некоторых сессий в таблице game_sessions отсутствует время окончания сессии.
+Выведите суммарное количество подобных записей и долю подобных строк среди всех строк.
+Правда ли, что большая часть проблемных записей с незаполненным полем end_session прилетает именно с ios? Постройте долю проблемных записей для каждого device_type.
+Какой процент проблемных записей приходится на iOS, а какой — на Android?*/
+
+select
+
+        sum(case when a.end_session is null then 1.0 else 0.0 end) as sum_problemm
+
+    ,   sum(case when a.end_session is null then 1.0 else 0.0 end)/count(*)*100 as doly 
+
+    ,   sum(case when b.dev_type = 'ios' and a.end_session is null then 1.0 else 0.0 end)/sum(case when b.dev_type = 'ios' then 1.0 else 0.0 end)*100 as IOS
+
+    ,   sum(case when b.dev_type = 'android' and a.end_session is null then 1.0 else 0.0 end)/sum(case when b.dev_type = 'android' then 1.0 else 0.0 end)*100 as android
+
+from skygame.game_sessions a
+
+    join skygame.users b
+
+        on a.id_user = b.id_user

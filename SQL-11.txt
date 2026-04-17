@@ -1,0 +1,69 @@
+Задача 1
+
+/*Постройте распределение выплаченных клиентами денег (amt_payment) по месяцам поля date_purchase (SQL-запрос).
+Дополните ваш запрос так, чтобы получилось три разных скользящих средних (по сумме денег по месяцам):
+MA(3) — скользящее среднее, принимающее текущее значение и два предыдущих.
+MA(7) — скользящее среднее, принимающее текущее значение и шесть предыдущих.
+MA_2side(5) — двустороннее скользящее среднее, принимающее текущее значение, два предыдущих и два следующих.
+*/
+select 
+      t1.*
+    , avg(rev) over ( order by mm rows between 2 preceding and current row) ma_3
+    , avg(rev) over ( order by mm rows between 6 preceding and current row) ma_7
+    , avg(rev) over ( order by mm rows between 2 preceding and 2 following) ma_2side_5
+from (select 
+          date_trunc ('month', date_purchase) mm
+        , sum(amt_payment) rev
+    from skycinema.client_sign_up
+    group by mm
+    order by mm) t1
+
+Задача 2
+
+/*
+Внутренний идентификатор клиента — поле id_client.
+Название города — поле name_city из таблицы skybank.region_dict.
+Числовой признак, который принимает значение 1 для мужчин и 0 для женщин — новое поле nflag_gender на основании поля gender.
+Возраст — поле age.
+Числовая переменная, которая показывает, в первый ли раз клиент обратился к нам за кредитом, — поле first_time.
+Числовой признак, который принимает значение 1 при наличии мобильного телефона и 0 при его отсутствии — новое поле nflag_cellphone на основании поля cellphone.
+Числовая переменная, которая показывает, активен ли клиент, — поле is_active;
+Номер клиентского сегмента — поле cl_segm.
+Размер выданного кредита — поле amt_loan.
+Дата выдачи кредита — поле date_loan. Необходимо привести к формату даты.
+Тип выданного кредита — поле credit_type.
+Суммарный объем кредитов, выданных в этом городе.
+Доля данного кредита среди всех кредитов, выданных в этом городе.
+Суммарный объем кредитов, выданных в рамках указанного типа кредита.
+Доля данного кредита среди всех кредитов, выданных в рамках указанного типа кредита.
+Суммарный объем кредитов, выданных в рамках указанного типа кредита и города.
+Доля данного кредита среди всех кредитов, выданных в рамках указанного типа кредита и города.
+Количество кредитов, выданных в этом городе.
+Количество кредитов, выданных в рамках указанного типа кредита.
+Количество кредитов, выданных в рамках указанного типа кредита и города.
+*/
+
+select
+      id_client
+    , name_city
+    , case when gender = 'M' then 1 else 0 end nflag_gender
+    , age
+    , first_time
+    , case when cellphone is not null then 1 else 0 end nflag_cellphone
+    , is_active
+    , cl_segm
+    , amt_loan
+    , date_loan::date
+    , credit_type
+    , sum(amt_loan) over (partition by name_city) sum_amt_city --Суммарный объем кредитов, выданных в этом городе
+    , amt_loan::float/sum(amt_loan) over (partition by name_city) share_amt_city --Доля данного кредита среди всех кредитов, выданных в этом городе.
+    , sum(amt_loan) over (partition by credit_type) sum_amt_type --Суммарный объем кредитов, выданных в рамках указанного типа кредита.
+    , amt_loan::float/sum(amt_loan) over (partition by credit_type) share_amt_type --Доля данного кредита среди всех кредитов, выданных в рамках указанного типа кредита.
+    , sum(amt_loan) over (partition by name_city , credit_type) sum_amt_ct_tp --Суммарный объем кредитов, выданных в рамках указанного типа кредита и города.
+    , amt_loan::float/sum(amt_loan) over (partition by name_city , credit_type) share_amt_ct_tp--Доля данного кредита среди всех кредитов, выданных в рамках указанного типа кредита и города.
+    , count(amt_loan) over (partition by name_city) cnt_amt_city --Количество кредитов, выданных в этом городе.
+    , count(amt_loan) over (partition by credit_type) cnt_amt_type --Количество кредитов, выданных в рамках указанного типа кредита.
+    , count(amt_loan) over (partition by name_city , credit_type) cnt_amt_ct_tp --Количество кредитов, выданных в рамках указанного типа кредита и города.
+from skybank.late_collection_clients cc
+left join skybank.region_dict rd
+        on rd.id_city = cc.id_city
